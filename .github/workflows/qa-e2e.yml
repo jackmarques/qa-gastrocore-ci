@@ -1,0 +1,75 @@
+name: QA E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Horário em UTC: 05:30 UTC = 02:30 em Recife/Brasília.
+    - cron: '30 5 * * *'
+  workflow_dispatch:
+    inputs:
+      navegador:
+        description: 'Navegador em que os testes vão rodar'
+        type: choice
+        required: true
+        default: todos
+        options: [todos, chromium, firefox, webkit]
+
+# Um novo push no mesmo branch cancela a execução anterior ainda em andamento.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E (${{ matrix.navegador }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Execução manual com um navegador escolhido roda só ele; o resto roda os três.
+        navegador: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.navegador != 'todos') && format('["{0}"]', inputs.navegador) || '["chromium","firefox","webkit"]') }}
+    env:
+      BASE_URL: https://lab.gastrocore.cesic.com.br
+      BROWSER: ${{ matrix.navegador }}
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar o navegador
+        run: npx playwright install --with-deps "$BROWSER"
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Executar testes E2E
+        run: npx playwright test --project="$BROWSER"
+
+      - name: Publicar resumo no run
+        if: always()
+        run: node scripts/job-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar relatório HTML
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.navegador }}
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: warn
