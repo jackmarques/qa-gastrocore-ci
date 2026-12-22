@@ -4,7 +4,7 @@ import { entrarComPerfil, esperarTelaDeLogin } from './helpers';
 test('KDS: cozinheiro acessa o terminal da cozinha sem ver valores em R$', async ({ page }) => {
   await entrarComPerfil(page, 'Chef Antônio Silva');
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('TEXTO ERRADO');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('KDS Cozinha');
   const estacoes = page.getByRole('navigation', { name: 'Estações do KDS' });
   await expect(estacoes.getByRole('button', { name: 'Fila KDS' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: 'Todas Praças' })).toBeVisible();
